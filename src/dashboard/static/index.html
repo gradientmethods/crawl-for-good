@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crawl for Good | When AI reads, a charity gets paid</title>
+<style>
+  .viz-root {
+    --surface-1: #fcfcfb; --page: #f9f9f7;
+    --ink-1: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
+    --grid: #e1e0d9; --baseline: #c3c2b7; --border: rgba(11,11,11,0.10);
+    --good: #006300; --warn-bg: #fff7e6; --warn-ink: #7a5200;
+    --series-1: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      --surface-1: #1a1a19; --page: #0d0d0d;
+      --ink-1: #ffffff; --ink-2: #c3c2b7; --ink-3: #898781;
+      --grid: #2c2c2a; --baseline: #383835; --border: rgba(255,255,255,0.10);
+      --good: #0ca30c; --warn-bg: #33270a; --warn-ink: #fab219;
+      --series-1: #3987e5;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body.viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page); color: var(--ink-1); padding: 24px; min-height: 100vh;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .mode-banner {
+    background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px;
+    padding: 10px 14px; font-size: 0.83rem; margin-bottom: 16px; display: none;
+  }
+  header.top { text-align: center; margin: 28px 0 8px; }
+  header.top .kicker { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  h1 { font-size: 1.5rem; font-weight: 700; margin-top: 6px; }
+  .hero-figure { text-align: center; margin: 26px 0 6px; }
+  .hero-figure .value { font-size: 4rem; font-weight: 650; letter-spacing: -0.02em; }
+  .hero-figure .value span { font-size: 1.6rem; color: var(--ink-3); font-weight: 500; }
+  .hero-figure .caption { color: var(--ink-2); margin-top: 6px; font-size: 1rem; }
+  .hero-figure .caption a { color: inherit; font-weight: 650; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 26px 0 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .tile .label { font-size: 0.8rem; color: var(--ink-2); margin-bottom: 4px; }
+  .tile .value { font-size: 1.5rem; font-weight: 600; }
+  .card h2 { font-size: 0.95rem; font-weight: 650; margin-bottom: 2px; }
+  .card .desc { font-size: 0.8rem; color: var(--ink-3); margin-bottom: 12px; }
+  .chart-box { position: relative; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 10; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); padding: 8px 12px; font-size: 0.78rem;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 0.74rem; padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  td.amt { color: var(--ink-1); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .empty { color: var(--ink-3); font-size: 0.85rem; padding: 24px 0; text-align: center; }
+  .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+  .how .card { font-size: 0.83rem; color: var(--ink-2); line-height: 1.55; }
+  .how .card b { color: var(--ink-1); display: block; margin-bottom: 4px; font-size: 0.86rem; }
+  section { margin-top: 12px; }
+  footer { color: var(--ink-3); font-size: 0.75rem; margin-top: 24px; text-align: center; line-height: 1.7; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+
+  <div class="mode-banner" id="modeBanner">
+    ⚠ This deployment is running in TEST currency mode on a testnet: the full payment loop is real, the money is not. Figures below are rehearsal numbers.
+  </div>
+
+  <header class="top">
+    <div class="kicker">Crawl for Good</div>
+    <h1>When AI reads, a charity gets paid</h1>
+  </header>
+
+  <div class="hero-figure">
+    <div class="value" id="totalFig">$0.00 <span>USDC</span></div>
+    <div class="caption" id="caption">paid by AI agents in the last 30 days, all of it to <a href="#" id="charityLink">charity</a></div>
+  </div>
+
+  <section class="tiles">
+    <div class="card tile"><div class="label">Payments</div><div class="value" id="payments">0</div></div>
+    <div class="card tile"><div class="label">Unique payer wallets</div><div class="value" id="payers">0</div></div>
+    <div class="card tile"><div class="label">Receiving wallet</div><div class="value" id="wallet" style="font-size:1rem; padding-top:6px;">—</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Daily revenue from AI traffic</h2>
+    <div class="desc">USDC per day, last 30 days</div>
+    <div class="chart-box" id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent payments</h2>
+    <div class="desc">Settlement records from the payment layer, newest first</div>
+    <table id="recent"></table>
+  </section>
+
+  <section class="how">
+    <div class="card"><b>1. An agent asks for content</b> The catalog is free. Items answer with HTTP 402 Payment Required and a price in USDC.</div>
+    <div class="card"><b>2. It pays at machine speed</b> The agent's payment layer signs an x402 proof within its spending mandate and retries the request.</div>
+    <div class="card"><b>3. The edge verifies and serves</b> AWS WAF verifies the proof before the request reaches the origin. No accounts, no API keys.</div>
+    <div class="card"><b>4. The money skips us entirely</b> Settlement is wallet-to-wallet. The receiving wallet belongs to the charity. We never hold funds.</div>
+  </section>
+
+  <footer>
+    <span id="genAt"></span><br>
+    An open-source demonstration of AWS WAF AI traffic monetization + Amazon Bedrock AgentCore Payments (x402).<br>
+    <a href="https://github.com/gradientmethods/crawl-for-good" rel="noopener">github.com/gradientmethods/crawl-for-good</a> · built by <a href="https://gradientmethods.com" rel="noopener">Gradient Methods</a>
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  function cssVar(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fmt(v, dp) {
+    return v.toLocaleString(undefined, {minimumFractionDigits: dp, maximumFractionDigits: dp});
+  }
+
+  var tip = document.getElementById('tooltip');
+  function showTip(html, evt) {
+    tip.innerHTML = html; tip.style.display = 'block';
+    var x = evt.clientX + 12, y = evt.clientY + 12, r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - 12;
+    tip.style.left = (x + window.scrollX) + 'px';
+    tip.style.top = (y + window.scrollY) + 'px';
+  }
+  function hideTip() { tip.style.display = 'none'; }
+
+  function render(d) {
+    if (d.currency_mode === 'TEST') document.getElementById('modeBanner').style.display = 'block';
+    var total = d.total_usdc || 0;
+    document.getElementById('totalFig').innerHTML =
+      '$' + esc(fmt(total, total < 10 ? 4 : 2)) + ' <span>USDC</span>';
+    var link = document.getElementById('charityLink');
+    link.textContent = d.charity.name; link.href = d.charity.url || '#';
+    document.getElementById('payments').textContent = d.payments;
+    document.getElementById('payers').textContent = d.unique_payers;
+    document.getElementById('wallet').textContent = d.wallet || '—';
+    document.getElementById('genAt').textContent =
+      'Updated ' + new Date(d.generated_at).toLocaleString() +
+      (d.note ? ' · ' + d.note : '');
+    renderChart(d.series || []);
+    renderRecent(d.recent || []);
+  }
+
+  function renderChart(series) {
+    var box = document.getElementById('chart');
+    var has = series.some(function (p) { return p.amount > 0; });
+    if (!series.length || !has) {
+      box.innerHTML = '<div class="empty">No payments in this window yet. Point an agent at the catalog and this chart wakes up.</div>';
+      return;
+    }
+    var W = 860, H = 190, padL = 46, padR = 6, padT = 8, padB = 20;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var max = Math.max.apply(null, series.map(function (p) { return p.amount; }));
+    var yMax = max * 1.15 || 1;
+    var slot = plotW / series.length;
+    var barW = Math.min(24, Math.max(3, slot * 0.66));
+    var svg = ['<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Daily USDC revenue">'];
+    for (var g = 0; g <= 3; g++) {
+      var yv = yMax * g / 3, y = padT + plotH - (yv / yMax) * plotH;
+      svg.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y +
+        '" stroke="' + cssVar(g === 0 ? '--baseline' : '--grid') + '" stroke-width="1"/>');
+      svg.push('<text x="' + (padL - 6) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="' +
+        cssVar('--ink-3') + '">$' + yv.toFixed(yMax < 1 ? 3 : 2) + '</text>');
+    }
+    series.forEach(function (p, i) {
+      var x = padL + slot * i + (slot - barW) / 2;
+      var h = (p.amount / yMax) * plotH;
+      var y = padT + plotH - h;
+      if (p.amount > 0) {
+        var r = Math.min(4, barW / 2, h);
+        svg.push('<path d="M' + x + ',' + (y + h) + ' L' + x + ',' + (y + r) +
+          ' Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+          ' L' + (x + barW - r) + ',' + y +
+          ' Q' + (x + barW) + ',' + y + ' ' + (x + barW) + ',' + (y + r) +
+          ' L' + (x + barW) + ',' + (y + h) + ' Z" fill="var(--series-1)"/>');
+      }
+      if (i === 0 || i === series.length - 1 || i % 7 === 0) {
+        svg.push('<text x="' + (padL + slot * i + slot / 2) + '" y="' + (H - 5) +
+          '" text-anchor="middle" font-size="10" fill="' + cssVar('--ink-3') + '">' +
+          p.date.slice(5) + '</text>');
+      }
+      svg.push('<rect class="hit" data-i="' + i + '" x="' + (padL + slot * i) + '" y="' + padT +
+        '" width="' + slot + '" height="' + plotH + '" fill="transparent"/>');
+    });
+    svg.push('</svg>');
+    box.innerHTML = svg.join('');
+    box.querySelectorAll('.hit').forEach(function (el) {
+      el.addEventListener('mousemove', function (evt) {
+        var p = series[parseInt(el.dataset.i, 10)];
+        showTip('<b>' + esc(p.date) + '</b><br>$' + fmt(p.amount, 4) + ' USDC', evt);
+      });
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  function renderRecent(recent) {
+    var t = document.getElementById('recent');
+    var head = '<tr><th>Time</th><th>Payer</th><th>Amount</th><th>Network</th><th>Tx</th></tr>';
+    if (!recent.length) {
+      t.innerHTML = head + '<tr><td colspan="5" class="empty">No settlements yet.</td></tr>';
+      return;
+    }
+    t.innerHTML = head + recent.map(function (r) {
+      return '<tr><td>' + esc(new Date(r.time).toLocaleString()) + '</td>' +
+        '<td>' + esc(r.payer) + '</td>' +
+        '<td class="amt">$' + fmt(r.amount, 4) + ' ' + esc(r.currency) + '</td>' +
+        '<td>' + esc(r.network) + '</td>' +
+        '<td>' + esc(r.tx) + '</td></tr>';
+    }).join('');
+  }
+
+  fetch('/api/impact').then(function (r) { return r.json(); }).then(render)
+    .catch(function () {
+      document.getElementById('genAt').textContent = 'Impact data unavailable right now.';
+    });
+})();
+</script>
+</body>
+</html>

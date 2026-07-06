@@ -1,0 +1,69 @@
+{
+  "title": "Amazon Bedrock AgentCore Payments: API Map",
+  "license": "CC-BY-4.0",
+  "publisher": "Gradient Methods",
+  "version": "1.0.0",
+  "derived_from": "botocore service definitions (bedrock-agentcore, bedrock-agentcore-control), botocore 1.43.x",
+  "note": "Field lists show the operationally significant members; consult the SDK for exhaustive schemas. Service is in preview; surfaces may change.",
+  "control_plane": {
+    "service": "bedrock-agentcore-control",
+    "resources": {
+      "PaymentManager": {
+        "purpose": "Owns payment policy for a set of agents: who may authorize, which connectors exist.",
+        "operations": ["CreatePaymentManager", "GetPaymentManager", "UpdatePaymentManager", "DeletePaymentManager", "ListPaymentManagers"],
+        "create_fields": ["name", "description", "authorizerType", "authorizerConfiguration", "roleArn", "tags"]
+      },
+      "PaymentConnector": {
+        "purpose": "Binds a payment manager to a wallet provider.",
+        "operations": ["CreatePaymentConnector", "GetPaymentConnector", "UpdatePaymentConnector", "DeletePaymentConnector", "ListPaymentConnectors"],
+        "create_fields": ["paymentManagerId", "name", "type", "credentialProviderConfigurations"],
+        "connector_types": ["CoinbaseCDP", "StripePrivy"]
+      },
+      "PaymentCredentialProvider": {
+        "purpose": "Vaulted provider credentials used by connectors.",
+        "operations": ["CreatePaymentCredentialProvider", "GetPaymentCredentialProvider", "UpdatePaymentCredentialProvider", "DeletePaymentCredentialProvider", "ListPaymentCredentialProviders"]
+      }
+    }
+  },
+  "data_plane": {
+    "service": "bedrock-agentcore",
+    "operations": {
+      "CreatePaymentInstrument": {
+        "purpose": "Provision the funding mechanism an agent transacts with.",
+        "fields": ["paymentManagerArn", "paymentConnectorId", "paymentInstrumentType", "paymentInstrumentDetails", "userId", "agentName", "clientToken"],
+        "instrument_types": ["EMBEDDED_CRYPTO_WALLET"],
+        "embedded_wallet_fields": ["network", "walletAddress", "linkedAccounts", "redirectUrl"],
+        "notes": "redirectUrl is the user-authorization hop: a human approves the wallet linkage before the agent can spend from it."
+      },
+      "CreatePaymentSession": {
+        "purpose": "Open a time-boxed spending envelope with a hard cap.",
+        "fields": ["paymentManagerArn", "expiryTimeInMinutes", "limits.maxSpendAmount", "userId", "agentName", "clientToken"],
+        "returns": ["paymentSessionId", "availableLimits.availableSpendAmount", "expiryTimeInMinutes"],
+        "notes": "The session is the deterministic guardrail: spend beyond maxSpendAmount fails in the payment layer regardless of what the model decides."
+      },
+      "ProcessPayment": {
+        "purpose": "Satisfy an x402 challenge within a session's limits.",
+        "fields": ["paymentManagerArn", "paymentSessionId", "paymentInstrumentId", "paymentType", "paymentInput.cryptoX402", "userId", "agentName", "clientToken"],
+        "payment_types": ["CRYPTO_X402"],
+        "crypto_x402_input": ["version", "payload (the 402 challenge's payment requirements document)"],
+        "returns": ["processPaymentId", "status", "paymentOutput.cryptoX402 (the signed proof for the X-PAYMENT retry header)"],
+        "status_values": ["PROOF_GENERATED"],
+        "notes": "The platform signs; the agent only ever holds the short-lived proof. clientToken makes retries idempotent."
+      },
+      "GetPaymentInstrumentBalance": {
+        "purpose": "Read the instrument's available funds for budgeting decisions."
+      },
+      "GetResourcePaymentToken": {
+        "purpose": "Obtain provider-scoped tokens (Coinbase CDP or Stripe/Privy) for direct wallet interactions.",
+        "fields": ["workloadIdentityToken", "resourceCredentialProviderName", "paymentTokenRequest"]
+      },
+      "session_and_instrument_reads": ["GetPaymentSession", "ListPaymentSessions", "GetPaymentInstrument", "ListPaymentInstruments", "DeletePaymentSession", "DeletePaymentInstrument"]
+    }
+  },
+  "end_to_end_flow": [
+    "control plane (once): CreatePaymentManager -> CreatePaymentConnector(CoinbaseCDP) -> CreatePaymentInstrument(EMBEDDED_CRYPTO_WALLET); human authorizes via redirectUrl",
+    "per task: CreatePaymentSession(maxSpendAmount, expiry)",
+    "per purchase: GET resource -> 402 challenge -> policy check -> ProcessPayment(challenge payload) -> PROOF_GENERATED -> retry with X-PAYMENT header -> 200",
+    "always: session expiry + caps bound the blast radius; audit via ListPaymentSessions/settlement records"
+  ]
+}

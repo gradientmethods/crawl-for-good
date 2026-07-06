@@ -1,0 +1,81 @@
+{
+  "pack": "agentic-payments",
+  "name": "Agentic Payments Field Guide",
+  "version": "1.0.0",
+  "description": "An original, curated dataset about machine-to-machine payments: protocol references, API maps, integration checklists, and design patterns. Authored for AI agents to consume; priced for AI agents to buy.",
+  "publisher": "Gradient Methods",
+  "publisher_url": "https://gradientmethods.com",
+  "content_license": "CC-BY-4.0",
+  "beneficiary_note": "All revenue from this deployment is routed to the wallet configured at deploy time. The reference deployment donates 100% to charity; see README.",
+  "base_price_usdc": "0.005",
+  "tiers": {
+    "standard": { "path_prefix": "/items/standard/", "price_multiplier": 1 },
+    "premium": { "path_prefix": "/items/premium/", "price_multiplier": 10 }
+  },
+  "items": [
+    {
+      "id": "x402-protocol-primer",
+      "title": "The x402 Protocol, Explained for Implementers",
+      "file": "items/x402-protocol-primer.md",
+      "format": "text/markdown",
+      "tier": "standard",
+      "summary": "What HTTP 402 Payment Required actually looks like on the wire under x402: the challenge, the payment payload, the proof, and the retry."
+    },
+    {
+      "id": "merchant-integration-checklist",
+      "title": "Merchant-Side x402 Integration Checklist",
+      "file": "items/merchant-integration-checklist.md",
+      "format": "text/markdown",
+      "tier": "standard",
+      "summary": "The 18 decisions a content or API owner makes before charging agents: pricing, networks, settlement, test mode, observability, and rollback."
+    },
+    {
+      "id": "buyer-integration-checklist",
+      "title": "Buyer-Side Agent Payment Checklist",
+      "file": "items/buyer-integration-checklist.md",
+      "format": "text/markdown",
+      "tier": "standard",
+      "summary": "Guardrails a paying agent needs before it holds a wallet: session caps, mandate scoping, audit trails, and failure handling."
+    },
+    {
+      "id": "glossary",
+      "title": "Agentic Commerce Glossary",
+      "file": "items/glossary.json",
+      "format": "application/json",
+      "tier": "standard",
+      "summary": "Working definitions for 40+ terms: mandates, facilitators, settlement, payment sessions, delegated authority, and more."
+    },
+    {
+      "id": "protocol-landscape",
+      "title": "Agent Payment Protocol Landscape",
+      "file": "items/protocol-landscape.json",
+      "format": "application/json",
+      "tier": "standard",
+      "summary": "Structured comparison of the machine-payment approaches in circulation: HTTP-native crypto settlement, card-network delegated credentials, and platform checkout protocols."
+    },
+    {
+      "id": "agentcore-payments-api-map",
+      "title": "Amazon Bedrock AgentCore Payments: API Map",
+      "file": "items/agentcore-payments-api-map.json",
+      "format": "application/json",
+      "tier": "premium",
+      "summary": "Machine-readable map of the AgentCore Payments control and data planes: operations, request/response shapes, enums, and the end-to-end ProcessPayment flow."
+    },
+    {
+      "id": "waf-monetization-config-reference",
+      "title": "AWS WAF AI Traffic Monetization: Configuration Reference",
+      "file": "items/waf-monetization-config-reference.json",
+      "format": "application/json",
+      "tier": "premium",
+      "summary": "Machine-readable reference for MonetizationConfig, the Monetize rule action, price multipliers, supported chains, and the revenue statistics APIs."
+    },
+    {
+      "id": "mandate-design-patterns",
+      "title": "Mandate Design Patterns for Paying Agents",
+      "file": "items/mandate-design-patterns.md",
+      "format": "text/markdown",
+      "tier": "premium",
+      "summary": "Six patterns for bounding an agent's spending authority, with the failure mode each one exists to prevent."
+    }
+  ]
+}
