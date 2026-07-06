@@ -29,10 +29,10 @@ PACK_DIR = os.path.join(os.path.dirname(__file__), "..",
 @pytest.fixture()
 def seller():
     state = MockSellerState(PACK_DIR)
+    # bind first to learn the port, then install the handler with the
+    # right base URL for catalog links
     server = HTTPServer(("127.0.0.1", 0), make_handler(state, ""))
     state.base = f"http://127.0.0.1:{server.server_port}"
-    server.RequestHandlerClass.base_url = state.base
-    # regenerate handler with correct base URL for catalog links
     server.RequestHandlerClass = make_handler(state, state.base)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

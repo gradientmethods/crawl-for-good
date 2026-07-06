@@ -49,12 +49,12 @@ def collect_impact(client, now=None):
     payments = 0
     payers = set()
     daily = {}
-    recent = []
+    all_records = []
 
     marker = None
     while True:
         kwargs = {"TimeWindow": window_30, "Scope": "CLOUDFRONT",
-                  "SortBy": "TIMESTAMP", "SortOrder": "DESC", "Limit": 100}
+                  "Limit": 100}
         if marker:
             kwargs["NextMarker"] = marker
         resp = client.list_settlement_records(**kwargs)
@@ -67,19 +67,22 @@ def collect_impact(client, now=None):
             payments += 1
             payers.add(rec.get("PayerAddress", ""))
             daily[day] = daily.get(day, 0.0) + amount
-            if len(recent) < 12:
-                recent.append({
-                    "time": (ts.isoformat()
-                             if hasattr(ts, "isoformat") else str(ts)),
-                    "payer": _truncate_addr(rec.get("PayerAddress", "")),
-                    "amount": amount,
-                    "currency": rec.get("Currency", "USDC"),
-                    "network": rec.get("Network", ""),
-                    "tx": _truncate_addr(rec.get("TransactionId", "")),
-                })
+            all_records.append({
+                "time": (ts.isoformat()
+                         if hasattr(ts, "isoformat") else str(ts)),
+                "payer": _truncate_addr(rec.get("PayerAddress", "")),
+                "amount": amount,
+                "currency": rec.get("Currency", "USDC"),
+                "network": rec.get("Network", ""),
+                "tx": _truncate_addr(rec.get("TransactionId", "")),
+            })
         marker = resp.get("NextMarker")
         if not marker:
             break
+
+    # sort ourselves rather than trusting server-side ordering flags on a
+    # preview API surface
+    recent = sorted(all_records, key=lambda r: r["time"], reverse=True)[:12]
 
     series = []
     for i in range(29, -1, -1):

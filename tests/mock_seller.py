@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from shared import pack  # noqa: E402
 
 USDC_DECIMALS = 6
-WALLET = "0xC4a11702277Fq00dDEM0000000000000000GOOD1"
+WALLET = "0xC4a11702277F00ddE30000000000000000006001"
 
 
 def atomic(price_usdc):

@@ -191,6 +191,9 @@ def main():
     ap.add_argument("--signer", choices=["agentcore", "mock"],
                     default="agentcore")
     ap.add_argument("--region", default="us-east-1")
+    ap.add_argument("--allow-recipients", default="",
+                    help="Comma-separated payTo addresses the agent may "
+                         "satisfy; empty allows any recipient")
     args = ap.parse_args()
 
     def log(msg):
@@ -203,9 +206,12 @@ def main():
     items = [i for i in catalog["items"] if i["id"] in wanted]
     log(f"catalog: {catalog['name']} ({len(items)} items to acquire)")
 
-    # Recipient allowlist: only the wallet this catalog's seller quoted.
-    # An injected challenge pointing anywhere else fails policy.
-    policy = PaymentPolicy(args.session_cap, args.request_ceiling)
+    # With --allow-recipients set, an injected challenge pointing anywhere
+    # but the expected seller wallet fails policy before any payment call.
+    allowed = [a.strip() for a in args.allow_recipients.split(",")
+               if a.strip()] or None
+    policy = PaymentPolicy(args.session_cap, args.request_ceiling,
+                           allowed_recipients=allowed)
 
     signer = MockSigner() if args.signer == "mock" else \
         AgentCoreSigner(region=args.region)
