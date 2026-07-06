@@ -1,0 +1,161 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  crawl-for-good: an x402 paywall for AI traffic where the money goes to
+  charity. S3+CloudFront content origin (WAF AI traffic monetization is
+  attached by scripts/configure_monetization.py), plus a public impact
+  dashboard reading the WAF revenue statistics APIs.
+
+Parameters:
+  CharityName:
+    Type: String
+    Default: 'GiveDirectly'
+    Description: Displayed on the public impact dashboard.
+  CharityUrl:
+    Type: String
+    Default: 'https://www.givedirectly.org/'
+    Description: Link shown on the dashboard.
+  WalletAddress:
+    Type: String
+    Default: ''
+    Description: >
+      Receiving wallet (shown truncated on the dashboard for transparency).
+      Must match the wallet configured in scripts/configure_monetization.py.
+  WebACLArn:
+    Type: String
+    Default: ''
+    Description: >
+      ARN of the monetizing WebACL. Leave empty on first deploy; run
+      scripts/configure_monetization.py, then redeploy with the ARN it
+      prints to attach it to the distribution.
+  CurrencyModeDisplay:
+    Type: String
+    Default: 'TEST'
+    AllowedValues: ['TEST', 'REAL']
+    Description: Shown on the dashboard so test-mode numbers are never mistaken for real donations.
+
+Conditions:
+  HasWebACL: !Not [!Equals [!Ref WebACLArn, '']]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 256
+    Timeout: 30
+    Architectures: [arm64]
+
+Resources:
+  ContentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  ContentOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-content-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  ContentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ContentBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${ContentBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${ContentDistribution}'
+
+  ContentDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: crawl-for-good content origin (x402-gated via WAF)
+        DefaultRootObject: catalog.json
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        WebACLId: !If [HasWebACL, !Ref WebACLArn, !Ref 'AWS::NoValue']
+        Origins:
+          - Id: content-s3
+            DomainName: !GetAtt ContentBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt ContentOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: content-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          # CachingOptimized managed policy
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+
+  DashboardApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Description: crawl-for-good public impact dashboard
+
+  DashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: dashboard/app.handler
+      Description: Public impact page + revenue stats API
+      Environment:
+        Variables:
+          CHARITY_NAME: !Ref CharityName
+          CHARITY_URL: !Ref CharityUrl
+          WALLET_ADDRESS: !Ref WalletAddress
+          CURRENCY_MODE: !Ref CurrencyModeDisplay
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - wafv2:GetRevenueStatistics
+                - wafv2:GetRevenueStatisticsSummary
+                - wafv2:GetRevenueStatisticsTimeSeries
+                - wafv2:ListSettlementRecords
+              Resource: '*'
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DashboardApi
+            Path: /
+            Method: GET
+        Everything:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DashboardApi
+            Path: /{proxy+}
+            Method: GET
+
+Outputs:
+  ContentDomain:
+    Description: CloudFront domain serving the content pack (catalog is free; items are x402-gated once the WebACL is attached)
+    Value: !GetAtt ContentDistribution.DomainName
+  ContentBucketName:
+    Description: Target for scripts/publish_content.py
+    Value: !Ref ContentBucket
+  DistributionId:
+    Description: CloudFront distribution id (for cache invalidation after publishing)
+    Value: !Ref ContentDistribution
+  ImpactDashboardUrl:
+    Description: Public "AI paid X to charity" page
+    Value: !Sub 'https://${DashboardApi}.execute-api.${AWS::Region}.amazonaws.com/'

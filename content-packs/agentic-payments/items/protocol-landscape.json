@@ -1,0 +1,91 @@
+{
+  "title": "Agent Payment Protocol Landscape",
+  "license": "CC-BY-4.0",
+  "publisher": "Gradient Methods",
+  "version": "1.0.0",
+  "as_of": "2026-06",
+  "note": "Deliberately vendor-neutral and coarse-grained; the space is consolidating quickly. Verify current status against primary sources before betting an architecture on any row.",
+  "approaches": [
+    {
+      "family": "HTTP-native crypto settlement",
+      "exemplar": "x402",
+      "transaction_shape": "per-request micropayment quoted in a 402 response, settled wallet-to-wallet in stablecoins",
+      "typical_amounts": "sub-cent to a few dollars",
+      "counterparties": "agent (or any HTTP client) and resource server, optionally via a facilitator",
+      "identity_model": "wallet keys; optional agent attestation layered on top",
+      "strengths": [
+        "no account or key provisioning between strangers",
+        "economical at sub-cent price points",
+        "single-retry latency; fits API and content access patterns",
+        "managed support on both buyer (AgentCore Payments) and seller (WAF AI traffic monetization) sides on AWS"
+      ],
+      "tradeoffs": [
+        "no chargeback; dispute posture is contractual",
+        "crypto custody and tax handling enter scope",
+        "consumer-perceived legitimacy varies by market"
+      ],
+      "fits_best": "machine-to-machine content, data, and API metering"
+    },
+    {
+      "family": "Card-network delegated credentials",
+      "exemplar": "network agent-tokenization programs (Visa Intelligent Commerce, Mastercard Agent Pay class)",
+      "transaction_shape": "agent presents a network token bound to a consumer mandate at an otherwise ordinary card checkout",
+      "typical_amounts": "ordinary consumer purchase sizes",
+      "counterparties": "consumer, agent platform, merchant, card network, issuer",
+      "identity_model": "issuer-verified consumer identity plus agent registration with the network",
+      "strengths": [
+        "rides existing merchant acceptance and fraud/chargeback machinery",
+        "consumer protections and familiarity carry over",
+        "mandates give issuers a policy surface (amount, merchant, expiry)"
+      ],
+      "tradeoffs": [
+        "card economics preclude micropayments",
+        "requires enrollment on multiple sides; strangers cannot transact",
+        "fraud models for delegated purchasing still maturing"
+      ],
+      "fits_best": "agents shopping at existing consumer merchants"
+    },
+    {
+      "family": "Platform checkout protocols",
+      "exemplar": "assistant-embedded checkout (Agentic Commerce Protocol / Instant Checkout class)",
+      "transaction_shape": "structured product feed plus a checkout API the assistant drives end-to-end inside the conversation",
+      "typical_amounts": "ordinary consumer purchase sizes",
+      "counterparties": "consumer, assistant platform, merchant, payment processor",
+      "identity_model": "platform account plus merchant-side order identity",
+      "strengths": [
+        "best conversion UX; purchase completes where the intent formed",
+        "merchant keeps order-of-record and existing processor",
+        "structured feeds double as agent-legible catalogs"
+      ],
+      "tradeoffs": [
+        "platform-mediated: reach follows the assistant's user base and policies",
+        "not designed for machine-to-machine or micro amounts",
+        "feed and API integration work per platform"
+      ],
+      "fits_best": "consumer commerce distribution through major assistants"
+    },
+    {
+      "family": "Mandate/interoperability layers",
+      "exemplar": "open agent-payment mandate specifications (AP2 class)",
+      "transaction_shape": "signed, verifiable mandates expressing what an agent may buy, carried across otherwise different rails",
+      "typical_amounts": "rail-dependent",
+      "counterparties": "principal, agent, merchant, rail providers",
+      "identity_model": "verifiable credentials binding principal intent to agent action",
+      "strengths": [
+        "rail-agnostic accountability: who authorized what, provably",
+        "designed for multi-vendor agent ecosystems",
+        "complements rather than competes with settlement rails"
+      ],
+      "tradeoffs": [
+        "adoption depends on many parties implementing verification",
+        "adds credential infrastructure to every participant"
+      ],
+      "fits_best": "the accountability layer above whichever rail settles"
+    }
+  ],
+  "practical_guidance": [
+    "Choose by transaction shape first: micro/machine -> HTTP-native settlement; consumer purchase -> delegated credentials or platform checkout.",
+    "Assume multi-rail: a serious agent platform will hold a wallet AND delegated card credentials within two years.",
+    "Whatever the rail, spending policy belongs in deterministic infrastructure, not in the model prompt."
+  ]
+}

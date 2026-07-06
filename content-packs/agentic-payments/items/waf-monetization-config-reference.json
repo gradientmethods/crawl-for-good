@@ -1,0 +1,62 @@
+{
+  "title": "AWS WAF AI Traffic Monetization: Configuration Reference",
+  "license": "CC-BY-4.0",
+  "publisher": "Gradient Methods",
+  "version": "1.0.0",
+  "derived_from": "botocore wafv2 service definition, botocore 1.43.x",
+  "note": "Feature is new; verify against current AWS documentation before production use.",
+  "web_acl_level": {
+    "MonetizationConfig": {
+      "attach_to": ["CreateWebACL", "UpdateWebACL", "CreateRuleGroup", "UpdateRuleGroup"],
+      "CurrencyMode": {
+        "values": ["REAL", "TEST"],
+        "guidance": "Run TEST until the full loop (challenge, payment, verification, settlement records) is observed end to end; the REAL flip is then a single config change."
+      },
+      "CryptoConfig.PaymentNetworks[]": {
+        "Chain": ["BASE", "SOLANA", "BASE_SEPOLIA", "SOLANA_DEVNET"],
+        "WalletAddress": "receiving wallet (26-44 chars); the payTo in issued challenges",
+        "Prices[]": {
+          "Amount": "string, e.g. \"0.005\" (up to 3 decimal places)",
+          "Currency": ["USDC"]
+        }
+      }
+    }
+  },
+  "rule_level": {
+    "Monetize_action": {
+      "shape": "Rule.Action.Monetize = { PriceMultiplier: \"1\"..\"100\" }",
+      "effective_price": "base network Price.Amount x PriceMultiplier",
+      "pattern": "express pricing tiers as separate rules whose statements match path prefixes or bot-category labels, each with its own multiplier"
+    },
+    "targeting_guidance": [
+      "scope Monetize rules to machine traffic: Bot Control AI-category labels for broad coverage, or machine-only path prefixes for precision",
+      "keep human-facing paths on Allow; a human browser cannot satisfy an x402 challenge",
+      "keep the catalog/manifest path on Allow so agents can discover prices before paying"
+    ]
+  },
+  "reporting_apis": {
+    "GetRevenueStatisticsSummary": {
+      "input": ["TimeWindow{StartTime,EndTime}", "Scope", "Currency", "Filters"],
+      "output": ["RevenueBreakdown"]
+    },
+    "GetRevenueStatisticsTimeSeries": {
+      "input": ["StatisticType", "TimeWindow", "Scope", "Interval", "Currency", "GroupBy", "Filters", "Limit", "NextMarker"],
+      "output": ["DataPoints[]"]
+    },
+    "GetRevenueStatistics": {
+      "purpose": "detailed statistics variant; see SDK for parameters"
+    },
+    "ListSettlementRecords": {
+      "input": ["TimeWindow", "Scope", "Currency", "Filters", "SortBy", "SortOrder", "Limit", "NextMarker"],
+      "record_fields": ["Timestamp", "PayerAddress", "WalletAddress", "Status", "Amount", "Currency", "Network", "TransactionId", "RequestId", "SourceName", "SourceCategory", "Organization"],
+      "notes": "The seller-side ledger. Reconcile periodically against the receiving wallet's on-chain balance."
+    },
+    "filters": "MonetizationFilter { Name, Values[] } lists apply across the reporting APIs"
+  },
+  "operational_notes": [
+    "WAF for CloudFront distributions uses scope CLOUDFRONT and lives in us-east-1",
+    "AWS does not custody funds: settlement is payer wallet to your WalletAddress",
+    "no additional WAF charge for the capability at launch; standard WAF pricing applies",
+    "payment verification happens at the edge; origins need no payment logic"
+  ]
+}
